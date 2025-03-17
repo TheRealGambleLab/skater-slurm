@@ -1,0 +1,29 @@
+[project]
+name = "skater-slurm"
+version = "0.1.0"
+description = "Watcher script for running skater on HPC"
+authors = [
+    {name = "Joshua Saltzberg", email = "joshua.saltzberg@einsteinmed.edu"},
+]
+dependencies = [
+    "numpy>=1.24.3",
+    "pandas>=1.5.2",
+    "pyyaml>=6.0",
+    "pyarrow>=16.0.0",
+    "formats@git+ssh://git@github.com/TheRealGambleLab/skater-formats",
+    "annotate@git+ssh://git@github.com/TheRealGambleLab/skater-annotate"
+]
+requires-python = ">=3.10.8"
+readme = "README.md"
+license = {text = "MIT"}
+
+[build-system]
+requires = ["pdm-backend"]
+build-backend = "pdm.backend"
+
+[tool.pdm]
+distribution = false
+
+[tool.uv.sources]
+formats = {path = "../skater-formats", editable = true}
+annotate = {path = "../skater-annotate", editable = true}
