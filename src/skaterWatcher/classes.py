@@ -87,7 +87,7 @@ class EventStatus:
 	def __init__(self,event_code:str,log_dir:Path,function_dir:Path):
 		self.code = event_code
 		self.log_path = log_dir / f'compile.{self.code}.out'
-		self.function_path = function_dir / f'{self.code}.out'
+		self.function_path = function_dir / f'{self.code}.py'
 		self.task = Task('compile',self.code)
 
 		self.compiled = False
@@ -107,7 +107,7 @@ class EventStatus:
 
 	def check_resubmission(self) -> bool:
 		# Check if job fails to match resubmission criteria
-		if self.task.attempt >= 3 or'Some of the step tasks have been OOM Killed' in self.message or 'maximum recursion depth exceeded while calling a Python object' in self.message:
+		if self.task.attempt >= 3 or 'OOM Killed' in self.message or 'maximum recursion' in self.message:
 			# Update status
 			self.failed = True
 			return True
@@ -117,26 +117,33 @@ class EventStatus:
 		# Checks if event was compiled
 
 		# Check if log file was created
-		if not self.log_path.exists():
-			self.message = 'Job Failed'
-			return self.check_resubmission()
+		try:
+			if not self.log_path.exists():
+				self.message = 'Job Failed'
+				return self.check_resubmission()
+		except OSError:
+			# File name too long
+			self.failed = True
+			return True
 		
 		# Read log file
 		with open(self.log_path) as file:
 			for line in file: pass
-		self.message = line
-		if line != 'True\n': 
-			return self.check_resubmission()
-		else:
-			# Update status
+		self.message = line[:-1]
+		if self.message == 'False':
+			self.failed = True
+			return True
+		elif self.message == 'True': 
 			self.compiled = True
 			return True
+		else:
+			return self.check_resubmission()
 
 	def purge(self) -> None:
 		self.function_path.unlink(missing_ok=True)
 
 class GeneStatus:
-	def __init__(self, gene_name:str, log_dir:Path, function_dir:Path, temp_dir:Path, out_dir:Path, event_dictionary: dict[str,EventStatus], max_runs:int):
+	def __init__(self, gene_name:str, log_dir:Path, function_dir:Path, temp_dir:Path, out_dir:Path, event_dictionary: dict[str,EventStatus], num_runs:int, max_runs:int):
 		self.name = gene_name
 
 		# Global parameters
@@ -150,7 +157,7 @@ class GeneStatus:
 		self.runs:list[Task] = [] # All outstanding runs for gene
 		self.scores:list[float] = [] # Scores for each run
 		self.max_runs:int = max_runs
-		self.batch_size:int = 3
+		self.batch_size:int = num_runs
 		self.threshold:float = 0.001
 
 		# Gene status parameters
@@ -160,27 +167,23 @@ class GeneStatus:
 		self.closed = False # Gene sucessfully optimized
 		self.diverged = False # Gene failed to optimize reproducibly
 
-	def converganceCheck(self) -> bool:
-		# Check if any runs are still outstanding
-		if any(np.isnan(self.scores)): return False
-		
+	def converganceCheck(self) -> bool:		
 		# Check if any runs are above convergance threshold
 		best = min(self.scores)
-		if np.sum( (self.scores - best) < 0.001*best) > 2: # Best score has been replicated twice
+		if np.sum([(s - best) < 0.001*best for s in self.scores]) > 2: # Best score has been replicated twice
 			return True
 		else: return False
 
 	def submitRuns(self) -> list[Task]:
 		# Generate new tasks
-		out = [Task('run',self.name,i) for i in range(len(self.runs),min(len(self.runs)+self.batch_size,self.max_runs))]
+		n_runs = len(self.runs)
+		out = [Task('run',self.name,i) for i in range(n_runs,min(n_runs+self.batch_size,self.max_runs))]
 
 		# Add task to record of runs
-		self.runs.extend(out)
-		self.scores.extend([np.nan for _ in range(len(out))])
+		for x in out:
+			self.runs.append(x)
+			self.scores.append(np.nan)
 
-		# Need to submit more runs, but none are available.
-		if len(out) == 0: self.diverged = True
-		
 		return out
 
 	def initialSubmit(self) -> list[Task]:
@@ -191,17 +194,11 @@ class GeneStatus:
 			self.canceled = True
 			return []
 
-		# Check if any required events are still pending
-		if any([(not event.failed and not event.compiled) for event in self.required]):
-			return []
-
-		# Check if any optional events are still pending
-		if any([(not event.failed and not event.compiled for event in self.optional)]):
-			return []
-
-		# Generate run tasks
-		self.running = True
-		return self.submitRuns()
+		# Check if all events are done
+		if all([event.compiled for event in self.required]) and all([event.compiled or event.failed for event in self.optional]):
+			self.running = True
+			return self.submitRuns()
+		else: return []
 
 	def check_load(self) -> list[Task]:
 		# Check if log file was created
@@ -286,12 +283,48 @@ class GeneStatus:
 		except (IndexError, ValueError): raise JobStatusError(line[:-1])
 		self.scores[run_number] = rss
 
+		# Check if any runs are still outstanding
+		if any(np.isnan(self.scores)): return []
+
 		# Check if gene is converged or if new runs are needed:
 		if self.converganceCheck():
 			self.closed = True
 			return []
 		else:
-			return self.submitRuns()
+			out = self.submitRuns()
+			# Need to submit more runs, but none are available.
+			if len(out) == 0: self.diverged = True
+			return out
 
 	def purge(self) -> None:
 		(self.temp_dir/f"{self.name}.gene").unlink(missing_ok=True)
+	
+	def update_status(self) -> list[Task]:
+		scores = []
+		missing_runs = []
+		for i in range(self.max_runs):
+			path = self.log_dir / f"run.{self.name}_{i}.out"
+			if path.exists():
+				with open(path) as file:
+					for line in file: pass
+					try:
+						temp = line[:-1].split('\t')
+						rss = float(temp[1])
+					except (IndexError, ValueError):
+						rss = np.nan
+						missing_runs.append(Task('run',self.name,i))
+					scores.append(rss)		
+			else:
+				scores.append(np.nan)
+				missing_runs.append(Task('run',self.name,i))
+		self.scores = scores
+
+		# Check if gene is converged
+		if self.converganceCheck():
+			self.closed = True
+			return []
+		elif len(missing_runs) == 0:
+			self.diverged = True
+			return []
+		else:
+			return missing_runs

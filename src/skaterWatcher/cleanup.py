@@ -1,6 +1,7 @@
 import yaml
 import pickle
 import logging
+import numpy as np
 
 from pathlib import Path
 from collections import deque
@@ -32,7 +33,7 @@ def task_cleanup(cmd:str,config_path:Path) -> None:
 
 	# Get list of genes
 	gene_list = [x for x in genome.keys()]
-	gene_dict = {x:GeneStatus(x,log_dir,function_dir,temp_dir,out_dir,event_dict,config['cluster']['num_runs']) for x in gene_list}
+	gene_dict = {x:GeneStatus(x,log_dir,function_dir,temp_dir,out_dir,event_dict,config['cluster']['num_runs'],config['cluster']['max_runs']) for x in gene_list}
 	
 	# Initialize submission queues
 	task_queues = TaskStream(deque(),deque(),deque(),cmd,config_path,log_dir,config['cluster'])
@@ -46,16 +47,20 @@ def task_cleanup(cmd:str,config_path:Path) -> None:
 			# Submit events as needed
 			for task in event_tasks:
 				event = event_dict[task.name]
-				if not event.check_compile():
+				compiled = event.check_compile()
+				if not compiled:
 					task_queues.compile(task)
 		except JobStatusError as err:
-			if err == 'Job Failed' or err == 'Missing Output':
+			if err.args[0] == 'Job Failed':
 				task_queues.load_queue.append(Task('load',gene.name))
+			elif err.args[0] == 'Missing Output':
+				if len(gene.update_status()) > 0:
+					task_queues.load_queue.append(Task('load',gene.name))
 			# Move on to next gene
 			continue
 
 		# Check runs for submission
-		tasks = gene.submitRuns()
+		tasks = gene.initialSubmit()
 		for task in tasks:
 			try:
 				tasks.extend(gene.check_run(task.run))
