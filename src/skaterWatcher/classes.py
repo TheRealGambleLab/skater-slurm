@@ -123,6 +123,7 @@ class EventStatus:
 				return self.check_resubmission()
 		except OSError:
 			# File name too long
+			self.message = 'File too long'
 			self.failed = True
 			return True
 		
@@ -140,7 +141,8 @@ class EventStatus:
 			return self.check_resubmission()
 
 	def purge(self) -> None:
-		self.function_path.unlink(missing_ok=True)
+		try: self.function_path.unlink(missing_ok=True)
+		except OSError: pass
 
 class GeneStatus:
 	def __init__(self, gene_name:str, log_dir:Path, function_dir:Path, temp_dir:Path, out_dir:Path, event_dictionary: dict[str,EventStatus], num_runs:int, max_runs:int):
@@ -170,7 +172,7 @@ class GeneStatus:
 	def converganceCheck(self) -> bool:		
 		# Check if any runs are above convergance threshold
 		best = min(self.scores)
-		if np.sum([(s - best) < 0.001*best for s in self.scores]) > 2: # Best score has been replicated twice
+		if np.sum([(s - best) < self.threshold*best for s in self.scores]) > 2: # Best score has been replicated twice
 			return True
 		else: return False
 
@@ -218,11 +220,11 @@ class GeneStatus:
 			raise JobStatusError(line[:-1])
 		else:
 			if ';' in temp[1]:
-				temp = temp[1].split(';')
-				required = [i for i in temp[0].split(',') if len(i)>0]
-				optional = [i for i in temp[1].split(',') if len(i)>0]
+				temp1 = temp[1].split(';')
+				required = [i for i in temp1[0].split(',') if len(i)>0]
+				optional = [i for i in temp1[1].split(',') if len(i)>0]
 			else:
-				required = [i for i in temp[0].split(',') if len(i)>0]
+				required = [i for i in temp[1].split(',') if len(i)>0]
 				optional = []
 
 		# Check if output file was created
@@ -244,7 +246,7 @@ class GeneStatus:
 				new_events.append(event)
 			else:
 				event = self.event_dictionary[x]
-				if not event.compiled or not event.failed:
+				if (not event.compiled) and (not event.failed):
 					event.addGene(self)
 			self.required.append(event)
 		for x in optional:
@@ -255,7 +257,7 @@ class GeneStatus:
 				new_events.append(event)
 			else:
 				event = self.event_dictionary[x]
-				if not event.compiled or not event.failed:
+				if (not event.compiled) and (not event.failed):
 					event.addGene(self)
 			self.optional.append(event)
 		
