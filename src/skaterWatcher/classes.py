@@ -5,7 +5,7 @@ from uuid import uuid4
 from pathlib import Path
 from collections import deque
 
-from .slurm import submit_sbatch, get_usage, currently_running
+from .slurm import submit_sbatch, get_usage, currently_running, clear_held_jobs
 
 class JobStatusError(Exception): pass
 
@@ -56,6 +56,7 @@ class TaskStream:
 		pending:list[Task] = []
 		
 		# Get list of currently running jobs
+		clear_held_jobs(self.cluster_config['user'])
 		stdout = currently_running(self.cluster_config['user'])
 		if len(stdout) == 0: return completed
 

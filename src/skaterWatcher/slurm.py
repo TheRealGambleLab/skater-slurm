@@ -33,3 +33,13 @@ def currently_running(user:str) -> str:
 		except (subprocess.CalledProcessError, TimeoutError):  
 			return ''
 		return output.stdout
+
+def clear_held_jobs(user:str) -> None:
+	try:
+		output = subprocess.run(['squeue','--user',user,'--state=PD',f"--format=%i %T %R"],stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True)
+		for line in output.stdout.splitlines()[1:]:
+			job_id, state, reason = line.split(maxsplit=2)
+			if 'launch failed' in reason:
+				x = subprocess.run(f"scontrol release {job_id}", text=True)
+	except (subprocess.CalledProcessError, TimeoutError):  
+		pass
