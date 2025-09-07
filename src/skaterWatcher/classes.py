@@ -56,7 +56,6 @@ class TaskStream:
 		pending:list[Task] = []
 		
 		# Get list of currently running jobs
-		clear_held_jobs(self.cluster_config['user'])
 		stdout = currently_running(self.cluster_config['user'])
 		if len(stdout) == 0: return completed
 
@@ -73,6 +72,9 @@ class TaskStream:
 
 	def check_pending(self) -> int:
 		return len(self.tasks) + len(self.load_queue) + len(self.compile_queue) + len(self.run_queue)
+
+	def release_held(self) -> None:
+		return clear_held_jobs(self.cluster_config['user'])
 
 	def compile(self,task,immediately:bool=False) -> None:
 		# Submit new tasks to compilation queue

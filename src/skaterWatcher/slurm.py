@@ -40,6 +40,6 @@ def clear_held_jobs(user:str) -> None:
 		for line in output.stdout.splitlines()[1:]:
 			job_id, state, reason = line.split(maxsplit=2)
 			if 'launch failed' in reason:
-				x = subprocess.run(f"scontrol release {job_id}", text=True)
+				x = subprocess.run(['scontrol','release',job_id], text=True)
 	except (subprocess.CalledProcessError, TimeoutError):  
 		pass

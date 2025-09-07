@@ -54,6 +54,7 @@ def task_loop(task_queues:TaskStream,event_dict:dict[str,EventStatus],gene_dict:
 			if counter > 16:
 				return False
 			sleep(min(2**counter,3600))
+			task_queues.release_held()
 			counter += 1
 		else: counter = 0
 
