@@ -8,7 +8,7 @@ from time import sleep
 from pathlib import Path
 from collections import deque
 
-from annotate import unpack_genome
+from loadSkater.genome import unpack_genome
 
 from .classes import Task, TaskStream, JobStatusError, EventStatus, GeneStatus
 
