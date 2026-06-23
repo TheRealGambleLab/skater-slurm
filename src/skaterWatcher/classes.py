@@ -87,11 +87,12 @@ class TaskStream:
 		else: self.run_queue.append(task)
 
 class EventStatus:
-	def __init__(self,event_code:str,log_dir:Path,function_dir:Path):
+	def __init__(self,event_code:str,log_dir:Path,function_dir:Path,local:bool=True):
 		self.code = event_code
 		self.log_path = log_dir / f'compile.{self.code}.out'
 		self.function_path = function_dir / f'{self.code}.py'
 		self.task = Task('compile',self.code)
+		self.local = local
 
 		self.compiled = False
 		self.failed = False
@@ -118,6 +119,8 @@ class EventStatus:
 
 	def check_compile(self) -> bool:
 		# Checks if event was compiled
+		if self.failed:
+			return True
 
 		# Check if log file was created
 		try:
@@ -132,6 +135,7 @@ class EventStatus:
 		
 		# Read log file
 		with open(self.log_path) as file:
+			line = ''
 			for line in file: pass
 		self.message = line[:-1]
 		if self.message == 'False':

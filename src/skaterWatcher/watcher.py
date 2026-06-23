@@ -13,12 +13,38 @@ from loadSkater.genome import unpack_genome
 from .classes import Task, TaskStream, JobStatusError, EventStatus, GeneStatus
 
 
+def read_blacklist(function_dir:Path) -> set[str]:
+	# Locate blacklist file
+	blacklist_path = function_dir/'blacklist.txt'
+	if not blacklist_path.exists(): return set()
+
+	# Read blacklisted events
+	with open(blacklist_path) as file:
+		return {line.strip() for line in file if len(line.strip()) > 0}
+
+def blacklisted_events(function_dir:Path,log_dir:Path) -> dict[str,EventStatus]:
+	event_dict:dict[str,EventStatus] = {}
+	for code in read_blacklist(function_dir):
+		event = EventStatus(code,log_dir,function_dir,local=False)
+		event.failed = True
+		event.message = 'blacklisted'
+		event_dict[code] = event
+	return event_dict
+
+def write_blacklist(function_dir:Path,event_dict:dict[str,EventStatus]) -> None:
+	blacklist_path = function_dir/'blacklist.txt'
+	function_dir.mkdir(parents=True,exist_ok=True)
+	with open(blacklist_path,'w') as file:
+		for code in sorted([event.code for event in event_dict.values() if event.failed]):
+			file.write(f'{code}\n')
+
 def status_check(gene_dict:dict[str,GeneStatus],event_dict:dict[str,EventStatus]) -> str:
 	# Get event status
 	event_failed = 0
 	event_compiled = 0
 	event_pending = 0
 	for event in event_dict.values():
+		if not event.local: continue
 		if event.compiled: event_compiled += 1
 		elif event.failed: event_failed += 1
 		else: event_pending += 1
@@ -151,7 +177,9 @@ def task_watcher(cmd:str,config_path:Path) -> None:
 	
 	# Initialize gene queues
 	init_events = ['C0','F0T0C0J0_0','F0F1T0C0J0_0J1_0','F0T0T1C0J0_0J0_1','F0T0F1T1C0J0_0J0_1J1_1']
-	event_dict = {x:EventStatus(x,log_dir,function_dir) for x in init_events}
+	event_dict = blacklisted_events(function_dir,log_dir)
+	for event_code in init_events:
+		event_dict[event_code] = EventStatus(event_code,log_dir,function_dir)
 
 	# Load gene annotations
 	df = pd.read_csv(config['files']['annotation'],sep='\t')
@@ -168,9 +196,12 @@ def task_watcher(cmd:str,config_path:Path) -> None:
 	gene_dict = {x:GeneStatus(x,log_dir,function_dir,temp_dir,out_dir,event_dict,config['cluster']['num_runs'],config['cluster']['max_runs']) for x in gene_list}
 
 	# Initialize submission queues
-	task_queues = TaskStream(deque([Task('load',g) for g in gene_list]),deque([e.task for e in event_dict.values()]),deque([]),cmd,config_path,log_dir,config['cluster'])
+	task_queues = TaskStream(deque([Task('load',g) for g in gene_list]),deque([e.task for e in event_dict.values() if not e.failed]),deque([]),cmd,config_path,log_dir,config['cluster'])
 
-	loop_completed = task_loop(task_queues,event_dict,gene_dict,config['cluster']['purge'])
+	try:
+		loop_completed = task_loop(task_queues,event_dict,gene_dict,config['cluster']['purge'])
+	finally:
+		write_blacklist(function_dir,event_dict)
 	
 	logger.info(status_check(gene_dict,event_dict))
 

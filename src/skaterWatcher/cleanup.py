@@ -9,7 +9,7 @@ from collections import deque
 from formats import GeneSimple
 
 from .classes import Task, TaskStream, JobStatusError, EventStatus, GeneStatus
-from .watcher import task_loop, status_check
+from .watcher import task_loop, status_check, blacklisted_events, write_blacklist
 
 def task_cleanup(cmd:str,config_path:Path) -> None:
 	logger = logging.getLogger('__main__')
@@ -29,7 +29,7 @@ def task_cleanup(cmd:str,config_path:Path) -> None:
 	logger.info('Loaded Genome')
 
 	# Allocate event dictionary
-	event_dict:dict[str,EventStatus] = {}
+	event_dict = blacklisted_events(function_dir,log_dir)
 
 	# Get list of genes
 	gene_list = [x for x in genome.keys()]
@@ -69,7 +69,10 @@ def task_cleanup(cmd:str,config_path:Path) -> None:
 
 	logger.info('Updated queues')
 
-	loop_completed = task_loop(task_queues,event_dict,gene_dict,config['cluster']['purge'])
+	try:
+		loop_completed = task_loop(task_queues,event_dict,gene_dict,config['cluster']['purge'])
+	finally:
+		write_blacklist(function_dir,event_dict)
 	
 	logger.info(status_check(gene_dict,event_dict))
 
