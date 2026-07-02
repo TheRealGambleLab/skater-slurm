@@ -193,7 +193,7 @@ def task_watcher(cmd:str,config_path:Path) -> None:
 	gene_list = [x for x in genome.keys()]
 	gene_length = [max(genome[k].txend) - min(genome[k].txstart) for k in gene_list]
 	gene_list = [gene_list[i] for i in np.flip(np.argsort(gene_length))]
-	gene_dict = {x:GeneStatus(x,log_dir,function_dir,temp_dir,out_dir,event_dict,config['cluster']['num_runs'],config['cluster']['max_runs']) for x in gene_list}
+	gene_dict = {x:GeneStatus(x,log_dir,function_dir,temp_dir,out_dir,event_dict,config['cluster']['num_runs'],config['cluster']['max_runs'],config['files']['optional_events']) for x in gene_list}
 
 	# Initialize submission queues
 	task_queues = TaskStream(deque([Task('load',g) for g in gene_list]),deque([e.task for e in event_dict.values() if not e.failed]),deque([]),cmd,config_path,log_dir,config['cluster'])

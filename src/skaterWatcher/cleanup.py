@@ -33,7 +33,7 @@ def task_cleanup(cmd:str,config_path:Path) -> None:
 
 	# Get list of genes
 	gene_list = [x for x in genome.keys()]
-	gene_dict = {x:GeneStatus(x,log_dir,function_dir,temp_dir,out_dir,event_dict,config['cluster']['num_runs'],config['cluster']['max_runs']) for x in gene_list}
+	gene_dict = {x:GeneStatus(x,log_dir,function_dir,temp_dir,out_dir,event_dict,config['cluster']['num_runs'],config['cluster']['max_runs'],config['files']['optional_events']) for x in gene_list}
 	
 	# Initialize submission queues
 	task_queues = TaskStream(deque(),deque(),deque(),cmd,config_path,log_dir,config['cluster'])

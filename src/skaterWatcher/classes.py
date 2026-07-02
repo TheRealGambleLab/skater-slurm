@@ -152,7 +152,7 @@ class EventStatus:
 		except OSError: pass
 
 class GeneStatus:
-	def __init__(self, gene_name:str, log_dir:Path, function_dir:Path, temp_dir:Path, out_dir:Path, event_dictionary: dict[str,EventStatus], num_runs:int, max_runs:int):
+	def __init__(self, gene_name:str, log_dir:Path, function_dir:Path, temp_dir:Path, out_dir:Path, event_dictionary: dict[str,EventStatus], num_runs:int, max_runs:int, optionals:bool):
 		self.name = gene_name
 
 		# Global parameters
@@ -161,6 +161,7 @@ class GeneStatus:
 		self.temp_dir = temp_dir
 		self.out_dir = out_dir
 		self.event_dictionary = event_dictionary
+		self.optional_events_allowed = optionals
 
 		# Optimization parameters
 		self.runs:list[Task] = [] # All outstanding runs for gene
@@ -256,17 +257,18 @@ class GeneStatus:
 				if (not event.compiled) and (not event.failed):
 					event.addGene(self)
 			self.required.append(event)
-		for x in optional:
-			if x not in self.event_dictionary.keys():
-				# Create new event
-				event = EventStatus(x,self.log_dir,self.function_dir)
-				event.addGene(self)
-				new_events.append(event)
-			else:
-				event = self.event_dictionary[x]
-				if (not event.compiled) and (not event.failed):
+		if self.optional_events_allowed:
+			for x in optional:
+				if x not in self.event_dictionary.keys():
+					# Create new event
+					event = EventStatus(x,self.log_dir,self.function_dir)
 					event.addGene(self)
-			self.optional.append(event)
+					new_events.append(event)
+				else:
+					event = self.event_dictionary[x]
+					if (not event.compiled) and (not event.failed):
+						event.addGene(self)
+				self.optional.append(event)
 		
 		# Check if any required events are closed and failed:
 		out = []
