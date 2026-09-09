@@ -11,7 +11,8 @@ dependencies = [
     "pyyaml>=6.0",
     "pyarrow>=16.0.0",
     "formats@git+ssh://git@github.com/TheRealGambleLab/skater-formats",
-    "annotate@git+ssh://git@github.com/TheRealGambleLab/skater-annotate"
+    "annotate@git+ssh://git@github.com/TheRealGambleLab/skater-annotate",
+    "loadSkater@git+ssh://git@github.com/TheRealGambleLab/skater-load"
 ]
 requires-python = ">=3.10.8"
 readme = "README.md"
@@ -27,3 +28,4 @@ distribution = false
 [tool.uv.sources]
 formats = {path = "../skater-formats", editable = true}
 annotate = {path = "../skater-annotate", editable = true}
+loadSkater = {path = "../skater-load", editable = true}

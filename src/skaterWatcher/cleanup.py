@@ -1,12 +1,11 @@
 import yaml
-import pickle
 import logging
-import numpy as np
+import pandas as pd
 
 from pathlib import Path
 from collections import deque
 
-from formats import GeneSimple
+from loadSkater.genome import unpack_genome
 
 from .classes import Task, TaskStream, JobStatusError, EventStatus, GeneStatus
 from .watcher import task_loop, status_check, blacklisted_events, write_blacklist
@@ -25,8 +24,9 @@ def task_cleanup(cmd:str,config_path:Path) -> None:
 	function_dir = Path(config['files']['function_directory'])
 
 	# Load gene annotations
-	with open(temp_dir/'genome.db','rb') as fb: genome:dict[str,GeneSimple] = pickle.load(fb)
-	logger.info('Loaded Genome')
+	df = pd.read_csv(config['files']['annotation'],sep='\t')
+	genome = unpack_genome(df)
+	logger.info('Parsed Genome')
 
 	# Allocate event dictionary
 	event_dict = blacklisted_events(function_dir,log_dir)

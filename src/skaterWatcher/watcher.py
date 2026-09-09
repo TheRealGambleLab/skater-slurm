@@ -1,5 +1,4 @@
 import yaml
-import pickle
 import logging
 import numpy as np
 import pandas as pd
@@ -184,9 +183,6 @@ def task_watcher(cmd:str,config_path:Path) -> None:
 	# Load gene annotations
 	df = pd.read_csv(config['files']['annotation'],sep='\t')
 	genome = unpack_genome(df)
-	
-	# Save genome to file
-	with open(temp_dir/'genome.db','wb') as fb: pickle.dump(genome,fb)
 	logger.info('Parsed Genome')
 
 	# List genes in order of length
